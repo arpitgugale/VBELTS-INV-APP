@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeltStock - V-belt inventory</title>
+<meta name="theme-color" content="#0a403a">
+<style>
+  :root {
+    --ink:#142e2c; --muted:#546865; --green:#08695b; --line:#dce5e1; --lime:#d0f879;
+    font:16px/1.45 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:#f5f7f5;
+    font-variant-numeric:tabular-nums;
+  }
+  * { box-sizing:border-box }
+  body,h1,h2,p { margin:0 }
+  body { height:100dvh; display:flex; flex-direction:column }
+  button,input,select { color:inherit; font:inherit }
+  button {
+    display:inline-flex; justify-content:center; align-items:center; gap:8px;
+    min-height:40px; padding:0 16px; border-radius:9px; border:1px solid var(--line);
+    background:white; font-size:14px; font-weight:600; cursor:pointer;
+  }
+  button:not(:disabled):hover { background:#edf5f1; border-color:#adbfba }
+  button:not(:disabled):active { transform:translateY(1px) }
+  button:disabled { cursor:not-allowed; color:#87948f; background:#f6f8f7 }
+  :focus-visible { outline:3px solid #d8931c; outline-offset:2px }
+  [hidden] { display:none !important }
+  svg { display:block }
+  .icon { width:19px; height:19px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.9; flex:none }
+  header,.brand,nav,.filters,.tabs,.stats,.dialog-head,.balance,.stepper,.guide {
+    display:flex; align-items:center; gap:10px;
+  }
+  header,.filters,.dialog-head { justify-content:space-between }
+  header { padding:10px 14px; gap:clamp(8px,1vw,22px); color:white; background:#0a403a }
+  .brand { font-size:20px; letter-spacing:-.8px; font-weight:750; gap:6px }
+  .brand svg { width:34px; height:34px }
+  nav { gap:6px }
+  nav button { background:#ffffff0c; border-color:#ffffff38; padding:0 11px; min-height:36px; font-size:13px }
+  nav button:not(:disabled):hover { background:#ffffff26; border-color:#ffffff88 }
+  nav #openSale { background:var(--lime); color:#103831; font-weight:700 }
+  nav #openSale:hover { background:#e2ffa8 }
+  nav #openOrder { background:#e4f5ee; color:#103831; font-weight:700 }
+  nav #openOrder:hover { background:white }
+  #needCount { background:#0a403a; color:white; padding:1px 6px; border-radius:10px; font-size:12px }
+  #needCount:empty { display:none }
+  nav .icon { width:16px; height:16px }
+  .plain { background:transparent; border-color:transparent; padding:0 10px }
+  .stats { gap:12px; margin-left:auto; color:#e2f4eb; font-size:13px; white-space:nowrap }
+  .stats b { color:var(--lime); font-size:16px; margin-right:2px }
+  .stats span+span { border-left:1px solid #ffffff40; padding-left:14px }
+  .search {
+    display:flex; align-items:center; gap:8px; padding:0 10px; flex:1; min-width:150px; max-width:420px;
+    height:40px; border-radius:8px; background:white; color:var(--ink);
+  }
+  .search:focus-within { box-shadow:0 0 0 3px #d0f87999 }
+  .search .icon { color:var(--green) }
+  #search { min-width:0; width:100%; height:100%; border:0; outline:none; background:none; font-size:14px }
+  #search::placeholder { color:#657572 }
+  kbd { border:1px solid var(--line); padding:1px 6px; border-radius:5px; color:var(--muted); background:#f5f7f5; font-size:12px }
+  main { flex:1; min-height:0; display:flex; flex-direction:column; padding:0 10px 8px; background:#edf1ef }
+  .filters { padding:8px 0; font-size:13px; flex-wrap:wrap }
+  .tabs { gap:5px }
+  [data-series=A] { --tone:#086154; --tint:#c9ebe1 }
+  [data-series=B] { --tone:#814611; --tint:#fae6c6 }
+  [data-series=C] { --tone:#354e96; --tint:#dce6ff }
+  .tabs button { color:var(--tone,var(--ink)); min-height:36px; font-size:16px; border-radius:8px; padding:0 12px; gap:7px }
+  .tabs button span { font-size:13px; font-weight:500 }
+  .tabs button:before { content:""; width:8px; height:8px; border-radius:50%; background:var(--tone) }
+  .tabs button:first-child:before { display:none }
+  .tabs [aria-pressed=true],.tabs [aria-pressed=true]:hover { color:white; background:var(--tone,var(--ink)); border-color:transparent }
+  .tabs [aria-pressed=true]:before { background:var(--tint) }
+  .guide { font-size:13px; color:var(--muted); gap:14px }
+  .guide strong:first-child { color:#974619 }
+  .guide strong+strong { color:var(--green) }
+  .guide strong { white-space:nowrap }
+  .tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+  #sync { font-size:12px; min-height:32px; color:var(--green); padding:0 8px; gap:6px }
+  #sync:before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor }
+  #sync.attention { color:#883500; background:#ffefcf; border-color:#edad54 }
+  #syncProblem,#reorderAlert { display:flex; gap:8px; align-items:center; justify-content:center; padding:7px 10px; background:#ffedc9; color:#723809; margin-bottom:8px; font-size:14px; border-radius:8px }
+  #syncProblem:empty { display:none }
+  #reorderAlert button { min-height:30px; padding:3px 10px; color:white; background:#87450a; flex:none }
+  #view,#openDevices { min-height:32px; font-size:13px; padding:0 10px }
+  #openDevices { color:var(--green) }
+  .toggle { cursor:pointer; display:flex; align-items:center; gap:7px; font-weight:600 }
+  #only { appearance:none; cursor:pointer; background:#b2c1bc; border-radius:18px; width:33px; height:20px; margin:0; padding:3px }
+  #only:checked { background:var(--green) }
+  #only:before { content:""; display:block; background:white; height:14px; width:14px; border-radius:50%; box-shadow:0 1px 3px #0002 }
+  #only:checked:before { transform:translateX(13px) }
+  .panel { flex:1; min-height:0; overflow:auto }
+  #tiles { --gutter:10px; display:flex; justify-content:center; align-items:flex-start; gap:var(--gutter) }
+  .group { display:grid; gap:var(--gap); grid-template-columns:repeat(var(--cols), var(--side)) }
+  .tile {
+    display:grid; grid-template-rows:64% 36%; aspect-ratio:1; container-type:inline-size;
+    background:white; border-radius:5px; box-shadow:0 0 0 1px #142e2c10; overflow:hidden;
+  }
+  .tile:hover,.tile:focus-within { outline:2px solid var(--tone,var(--green)); z-index:1 }
+  .tile button:focus-visible { outline-offset:-2px }
+  .tile .face,.actions button { min-height:0; padding:0; border:none; border-radius:0; line-height:1; gap:0 }
+  .tile .face { display:grid; grid-template-rows:47% 53%; grid-template-columns:100%; align-items:stretch }
+  .code { display:grid; place-items:center; background:var(--tint,#e6ebea); color:var(--tone,var(--ink)); font-size:clamp(9px,26cqi,18px); font-weight:700 }
+  .balance { justify-content:center; color:#697a77; font-size:min(clamp(10px,30cqi,26px),calc(154cqi / var(--digits))); gap:5px }
+  .balance b { font-weight:700 }
+  .tileMin {
+    display:flex; align-items:center; justify-content:center; gap:5px; font-size:clamp(11px,12cqi,14px);
+    color:#365650; background:#f7faf9; cursor:text; line-height:1; min-height:0;
+  }
+  .tileMin input {
+    width:42%; height:100%; padding:0 2px; min-width:0; border:0; border-bottom:1px dashed #92aea4;
+    background:transparent; color:var(--ink); font-weight:700; text-align:center; border-radius:0; outline:none;
+  }
+  .tileMin:focus-within { background:#fff5d9; box-shadow:inset 0 0 0 2px #da8b17 }
+  .tileMin:focus-within input { background:white; border:0; font-size:16px }
+  #tiles:not(.large,.detail) .face { grid-area:1/1 }
+  #tiles:not(.large,.detail) .balance { width:55%; font-size:min(30cqi,calc(85cqi / var(--digits))) }
+  #tiles:not(.large,.detail) .tileMin {
+    grid-area:1/1; align-self:end; justify-self:end; height:53%; width:45%; z-index:1;
+    font-size:clamp(8px,20cqi,13px); gap:1px;
+  }
+  #tiles:not(.large,.detail) .tileMin span { display:none }
+  #tiles:not(.large,.detail) .tileMin:before { content:'m'; font-size:min(17cqi,11px) }
+  #tiles:not(.large,.detail) .tileMin input { padding:0; width:65%; border:none }
+  #tiles:not(.large,.detail) .tileMin:focus-within { width:100%; height:100% }
+  .stocked .balance { background:#096857; color:white }
+  .low .balance { background:#ffe4b0; color:#693409 }
+  .low .code { box-shadow:inset 0 3px #d87e19 }
+  .actions { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border-top:1px solid var(--line) }
+  .actions button { height:100%; color:var(--green) }
+  .actions .sell { color:#ae4619 }
+  .actions button:disabled { color:#a8b5b2; background:#f7f9f8 }
+  .actions button:not(:disabled):hover { background:var(--green); color:white }
+  .actions .sell:not(:disabled):hover { background:#b54e23 }
+  .actions .icon { width:min(37cqi,24px); height:100%; max-height:24px; stroke-width:3 }
+  .actions span,.balance span { display:none }
+  #tiles.scroll { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:4px }
+  #tiles.scroll .group,#tiles.detail .group { display:contents }
+  #tiles.scroll .tile:first-child { grid-column-start:1 }
+  #tiles.large { display:grid; gap:16px; grid-template-columns:100%; padding:3px }
+  .large .group { gap:9px; grid-template-columns:repeat(10,minmax(0,1fr)) }
+  .large .tile { border-radius:11px; box-shadow:0 1px 3px #10292321; grid-template-rows:49% 21% 30% }
+  .large .code { font-size:clamp(16px,20cqi,25px); font-weight:750 }
+  .large .balance { font-size:min(24cqi,30px,calc(154cqi / var(--digits))); color:#536764 }
+  .large .stocked:not(.low) .balance { color:white }
+  .large .low .balance { color:#693409 }
+  .large .actions button:not(:disabled) { background:#e1f3eb }
+  .large .actions .sell:not(:disabled) { background:#fff0e7 }
+  .large .actions .add:not(:disabled):hover { color:white; background:var(--green) }
+  .large .actions .sell:not(:disabled):hover { color:white; background:#9c421c }
+  #tiles.detail { flex-wrap:wrap; padding:12px 3px }
+  .detail .tile { width:min(280px,100%); grid-template-rows:32% 30% 17% 21%; border-radius:14px; aspect-ratio:auto; height:336px }
+  .detail .code { font-size:24px }
+  .detail .balance { font-size:min(26px,calc(102cqi / var(--digits))) }
+  .detail .balance span { display:inline; font-size:15px }
+  .detail .actions span { display:inline }
+  .detail .actions button { gap:4px }
+  .detail .actions button:last-child:not(:disabled) { color:white; background:var(--green) }
+  .detail .actions .icon { width:17px }
+  .quantity { align-self:center; text-align:center; font-size:13px; color:var(--muted) }
+  .minimum { display:flex; align-items:center; gap:6px; justify-content:center; font-size:13px; border-top:1px solid var(--line); background:#f8faf9 }
+  .minimum input { width:68px; height:36px; border:1px solid #b8cdc6; border-radius:7px; padding:5px; font-size:16px }
+  .minimum button { min-height:36px; padding:0 10px; color:var(--green) }
+  .stepper { width:fit-content; margin:3px auto; gap:0; border:1px solid #cfdbd6; border-radius:10px; background:white; color:var(--ink) }
+  .stepper button { min-height:38px; width:38px; padding:0; background:none; border:none }
+  .stepper input { text-align:center; border:none; border-inline:1px solid var(--line); border-radius:0; padding:0; height:32px; width:85px; font-size:16px; font-weight:600; appearance:textfield }
+  .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button { appearance:none }
+  .stepper input:invalid { color:#a6321b; background:#fff3ec }
+  .hint,.error { color:#a6321b; font-size:13px }
+  .primary,.primary:disabled { background:var(--green); border-color:var(--green); color:white }
+  .primary:not(:disabled):hover { background:#075349; border-color:#075349 }
+  .primary:disabled { opacity:.5 }
+  .empty { padding:40px 16px; text-align:center; color:var(--muted) }
+  dialog { border:none; padding:20px; width:min(480px,95vw); max-height:90dvh; border-radius:18px; color:inherit; box-shadow:0 12px 70px #10292330 }
+  dialog::backdrop { background:#0c2421a3 }
+  h2 { font-size:22px; letter-spacing:-.6px }
+  .dialog-head { margin-bottom:16px }
+  dialog p { font-size:15px; color:var(--muted); margin:12px 0 }
+  .options { display:grid; gap:10px }
+  #history,#order { width:min(680px,96vw) }
+  .sticky { position:sticky; top:-20px; z-index:1; background:white; padding:12px 0; border-bottom:1px solid var(--line) }
+  .toolbar { display:flex; gap:7px; flex-wrap:wrap; align-items:center }
+  .toolbar button { padding:0 11px; min-height:36px; font-size:13px }
+  .toolbar input,.entry input { width:19px; height:19px; margin:0; accent-color:var(--green); cursor:pointer }
+  .toolbar label { display:flex; gap:6px; align-items:center; font-size:14px; cursor:pointer }
+  .entry { display:grid; grid-template-columns:auto 1fr auto; column-gap:12px; align-items:center; padding:12px 5px; border-bottom:1px solid var(--line); cursor:pointer }
+  .entry input { grid-row:1 / 3 }
+  .entry:has(:checked) { background:#ecfaf2 }
+  .entry b { font-size:18px }
+  .entry time { font-size:13px; color:var(--muted); grid-column:2/-1 }
+  .added { color:var(--green) }
+  .sold { color:#a45119 }
+  .confirm { padding:12px; border-radius:12px; background:#fcf2e5 }
+  .confirm p { color:var(--ink); margin:0 0 12px }
+  .confirm .primary { background:#934212; border:none }
+  #more { margin:12px auto 0; display:flex }
+  #order,#bulk { width:min(800px,96vw); max-width:96vw; padding:0; overflow:hidden }
+  #order[open],#bulk[open] { display:flex; flex-direction:column }
+  .sheetHead,.sheetFoot { padding:16px 20px; flex:none }
+  .sheetHead { border-bottom:1px solid var(--line) }
+  .sheetHead .dialog-head { margin-bottom:8px }
+  .sheetHead h2 { font-size:21px }
+  .sheetHead p { margin:7px 0 0; font-size:14px }
+  .sheetHead .error { color:#9e3314 }
+  .sheetFoot { background:#f5f8f6; border-top:1px solid var(--line); display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .sheetFoot button { padding-inline:12px }
+  .sheetFoot .primary { margin-left:auto }
+  .sheetBody { min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 20px }
+  .sheetBody th { position:sticky; top:0; z-index:1 }
+  .sheetBody input:not([type=checkbox]),.fields input,.fields select,#shopAddress {
+    min-width:0; border:1px solid #b1c9bf; background:white; border-radius:8px;
+    padding:7px 9px; height:39px; font-size:16px; color:var(--ink);
+  }
+  .sheetBody input:not([type=checkbox]) { max-width:108px; width:100%; text-align:right }
+  .fields { display:flex; gap:8px; align-items:center; margin-top:12px }
+  .fields input { flex:1; width:0 }
+  .fields input[inputmode=numeric] { max-width:110px }
+  .fields button { padding:0 14px }
+  #orderSummary { display:block; padding:10px 14px; color:white; background:#0a403a; border-radius:10px; font-size:16px; font-weight:650 }
+  #orderTabs { margin-top:10px; display:flex; gap:4px }
+  #orderTabs button { flex:1; border-color:transparent; background:#f2f5f4; color:#45615b }
+  #orderTabs [aria-pressed=true] { background:#d9efe8; color:#06594c; border-color:#abd0c3 }
+  #order .remove { padding:0 9px; color:#a44017; border-color:#f0dacc; min-height:34px; background:#fff8f3 }
+  #order .lineAdd { color:var(--green); min-height:34px; padding:0 10px }
+  #order .lineQty { max-width:84px }
+  #order .lineQty[aria-invalid=true] { border-color:#a6321b; background:#fff3ec }
+  #order tbody .manual { border-left:3px solid #de8a18 }
+  #orderHelp,#countGuide { color:var(--muted); font-size:13px }
+  #countGuide { margin-top:10px }
+  #bulk input[type=checkbox] { margin:0; width:20px; height:20px; accent-color:var(--green); vertical-align:middle }
+  #bulk td:first-child,#bulk th:first-child { width:44px }
+  #countPreview td:first-child,#countPreview th:first-child { width:auto }
+  #bulk td:nth-child(2),#bulk th:nth-child(2) { text-align:left; font-weight:650 }
+  #bulk #countPreview td,#bulk #countPreview th { width:33%; text-align:right }
+  #bulk #countPreview :is(td,th):first-child { text-align:left }
+  #countRows .edited,#countPreview strong { color:var(--green); background:#e6f6ee; font-weight:700 }
+  #countRows tr:has(:checked) { background:#f0f7f4 }
+  #countRows input::placeholder { color:#526b65; opacity:1 }
+  #countRows td { padding-block:5px }
+  #selectedCount,#countStatus { font-size:13px; color:var(--muted) }
+  #order .notice { padding:9px 0 0; font-size:13px; color:#8c450d }
+  #order .notice:empty { display:none }
+  #orderEmpty { text-align:center; margin:30px auto }
+  #order table tr:hover,#bulk tbody tr:hover { background:#f6f9f7 }
+  #devices a,#devices summary { font-size:14px; font-weight:650; color:var(--green); cursor:pointer }
+  #devices code { overflow-wrap:anywhere }
+  #devices hr { border:0; border-top:1px solid var(--line); margin:18px 0 }
+  #serveCommand { display:block; padding:10px; background:#f1f5f3; margin-bottom:8px }
+  #pair { text-align:center }
+  #qr { display:block; margin:auto; max-width:100% }
+  #deviceStatus { font-weight:650; color:var(--green) }
+  table { width:100%; border-collapse:collapse; text-align:right; font-size:15px }
+  th,td { padding:10px; border-bottom:1px solid var(--line) }
+  th { color:var(--muted); background:#f1f5f3; font-size:13px }
+  th:first-child,td:first-child { text-align:left }
+  td:first-child,td:last-child { font-weight:700 }
+  td:last-child { color:var(--green) }
+  .review-item { border-top:1px solid var(--line); padding:12px 0 }
+  .review-item button+button { margin-left:12px; color:#934212 }
+  #history .error,#order .error { margin-bottom:0 }
+  #toast { font-weight:650; color:var(--green) }
+  #toast:not(:empty)+.guide { display:none }
+  #toast:empty,.error:empty,.hint:empty { display:none }
+  #problem:not(:empty) { padding:12px; margin-bottom:12px; border-radius:10px; background:#ffece4 }
+  @media(max-width:1250px) {
+    header { padding:9px 10px }
+    nav button { padding:0 9px; gap:5px }
+    .large .group { grid-template-columns:repeat(auto-fill,minmax(90px,1fr)) }
+    .stats { flex-direction:column; align-items:flex-start; gap:0; line-height:1.2 }
+    .stats span+span { padding:0; border:none }
+  }
+  @media(max-width:1120px) {
+    .guide span { display:none }
+    header { gap:10px; padding:7px 10px }
+    .stats { font-size:12px }
+    .tabs button { padding:0 7px }
+    .guide { gap:7px; font-size:12px }
+    nav .icon,kbd { display:none }
+  }
+  @media(max-width:950px) {
+    header,.filters { flex-wrap:wrap; gap:6px }
+    .brand { font-size:18px }
+    .brand svg { width:29px }
+    nav { margin-left:auto }
+    nav button { padding:0 8px }
+    .search { order:3; flex-basis:60%; max-width:none }
+    #search { font-size:16px }
+    .stats { order:4; margin:auto }
+    .guide,#toast { order:3; width:100%; justify-content:center; font-size:12px; text-align:center }
+    .tabs { gap:3px }
+    .tabs button { font-size:12px; padding:0 8px }
+  }
+  @media(max-width:680px) {
+    header { display:grid; grid-template-columns:1fr auto }
+    nav { grid-row:3; grid-column:1/-1; margin:0; display:grid; grid-template-columns:1fr 1.45fr 1fr 1fr 1fr }
+    nav button { font-size:12px; padding-inline:4px; gap:3px }
+    .stats { grid-row:1; grid-column:2; flex-direction:row; align-items:center; gap:8px; font-size:11px }
+    .stats b { font-size:13px }
+    .search { grid-row:2; grid-column:1/-1 }
+    .brand { font-size:16px; gap:3px }
+    .brand svg { width:22px; height:22px }
+    .tabs { flex:1; justify-content:space-between; gap:4px }
+    .tabs button { flex:1; font-size:15px; min-height:36px }
+    .tabs span { display:none }
+    .tools { width:100%; justify-content:space-between; gap:3px }
+    #view,#openDevices,#sync { padding:0 6px; font-size:12px; gap:3px }
+    .guide { display:none }
+    .toggle { font-size:12px }
+    main { padding-inline:6px }
+    .large .group { gap:6px; grid-template-columns:repeat(auto-fill,minmax(78px,1fr)) }
+    dialog { padding:12px }
+    .sticky { top:-12px }
+    .toolbar button { padding:0 8px }
+    th,td { padding:7px 4px }
+    .sheetHead,.sheetFoot { padding:10px }
+    .sheetBody { padding:0 10px }
+    .sheetFoot,.fields { gap:5px }
+    .sheetHead .dialog-head { margin:0 0 4px }
+    .sheetHead .plain { min-height:32px }
+    .fields button,.sheetFoot button,#orderTabs button { padding:0 7px; font-size:12px }
+    .fields { margin-top:8px }
+    .fields input[inputmode=numeric] { max-width:76px }
+    .sheetBody input:not([type=checkbox]) { max-width:75px; padding:3px }
+    #itemForm input[inputmode=numeric] { max-width:58px }
+    #selectedCount { font-size:11px; max-width:60px }
+    #order table { font-size:14px }
+    #order .lineQty { width:55px }
+    #orderSummary { font-size:14px }
+    #order .remove { font-size:12px; padding:0 6px }
+    #order th { font-size:12px }
+    #countGuide,#orderHelp { font-size:12px }
+  }
+  @media(max-width:460px) {
+    nav { gap:4px; grid-template-columns:1fr 1.2fr 1fr 1fr 1fr }
+    nav button { padding:0 2px; line-height:1.15 }
+    #openOrder .wide,#onlyLabel .wide { display:none }
+    #openOrder { text-transform:capitalize }
+    #openDevices { padding-inline:4px }
+    #order,#bulk { width:100%; max-width:100%; max-height:98dvh; border-radius:12px }
+    #resetOrder { max-width:74px; line-height:1.2 }
+    .sheetHead h2 { font-size:18px }
+    .fields :is(select,input) { padding:5px }
+    #bulk td:first-child,#bulk th:first-child { width:30px }
+    .sheetFoot { justify-content:space-between }
+    .sheetFoot .primary { margin-left:0 }
+  }
+  @media(max-height:540px) {
+    #order,#bulk { overflow:auto; max-height:97dvh }
+    #order[open],#bulk[open] { display:block }
+    .sheetBody { overflow:visible }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12H19"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15L17 10M4 15V20H20V15"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M4 7H20L21 21H3Z M8 9V6a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M4 21H20M4 16v-3L15 2l4 4L8 17l-4 1Z M13 4l4 4"/></symbol>
+</svg>
+<header>
+  <h1 class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <g transform="rotate(-36 20 20)" fill="none" stroke-width="3">
+        <rect x="7" y="10" width="26" height="13" rx="6.5" stroke="#d0f879"/>
+        <rect x="7" y="17" width="26" height="13" rx="6.5" stroke="white"/>
+      </g>
+    </svg>
+    BeltStock
+  </h1>
+  <label class="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></svg>
+    <input id="search" type="search" aria-label="Search belt number" placeholder="Find V-belt, e.g. B42" autocomplete="off" spellcheck="false" autocapitalize="characters">
+    <kbd aria-hidden="true">/</kbd>
+  </label>
+  <div class="stats">
+    <span><b id="total">-</b> belts in stock</span>
+    <span><b id="sizes">-</b> sizes available</span>
+  </div>
+  <nav>
+    <button id="openSale" title="Sell several sizes together (F2)"><svg class="icon" aria-hidden="true"><use href="#bag"/></svg>New sale</button>
+    <button id="openOrder" aria-label="Generate order" title="Draft a purchase order"><span><span class="wide">Generate </span>order</span><span id="needCount"></span></button>
+    <button id="openBulk"><svg class="icon" aria-hidden="true"><use href="#edit"/></svg>Bulk edit</button>
+    <button id="openHistory"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4V10H9M3 10A9 9 0 1 1 4 17M12 7V12L15 14"/></svg>History</button>
+    <button id="openBackup"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Backup</button>
+  </nav>
+</header>
+<main>
+  <div class="filters">
+    <div class="tabs" role="group" aria-label="Belt series">
+      <button data-series="" aria-pressed="false">All</button>
+      <button data-series="A" aria-pressed="true" aria-label="A series">A<span></span></button>
+      <button data-series="B" aria-pressed="false" aria-label="B series">B<span></span></button>
+      <button data-series="C" aria-pressed="false" aria-label="C series">C<span></span></button>
+    </div>
+    <div id="toast" role="status"></div>
+    <div class="guide"><strong>&minus; Sell 1</strong><strong>+ Add 1</strong><span>Edit Min on a square</span></div>
+    <div class="tools">
+      <label class="toggle" id="onlyLabel"><input id="only" type="checkbox" aria-label="In stock only"><span>In stock<span class="wide"> only</span></span></label>
+      <button id="view">Fit screen</button>
+      <button id="openDevices" aria-label="Install and share" title="Install on this device or connect another one">Install</button>
+      <button id="sync">Connecting</button>
+    </div>
+  </div>
+  <div id="syncProblem" role="status"></div>
+  <div id="reorderAlert" role="alert" hidden><strong></strong><button>View order</button></div>
+  <p id="problem" class="error" role="alert"></p>
+  <section class="panel" aria-label="Inventory">
+    <div id="tiles"></div>
+    <p class="empty" id="empty" hidden></p>
+  </section>
+  <noscript>Enable JavaScript to use this inventory.</noscript>
+</main>
+<template id="item">
+  <div class="tile" role="group">
+    <button class="face">
+      <span class="code"></span>
+      <span class="balance"><b></b><span>available</span></span>
+    </button>
+    <label class="tileMin" title="Edit the minimum. Enter or tap outside to save.">
+      <span>Min</span><input type="text" inputmode="numeric" autocomplete="off" maxlength="16">
+    </label>
+    <div class="actions">
+      <button class="sell" aria-label="Sell"><svg class="icon" aria-hidden="true"><use href="#minus"/></svg><span>Sell</span></button>
+      <button class="add" aria-label="Add stock"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg><span>Add stock</span></button>
+    </div>
+  </div>
+</template>
+<template id="adjust">
+  <div class="quantity">
+    Quantity
+    <div class="stepper">
+      <button aria-label="Decrease quantity"><svg class="icon" aria-hidden="true"><use href="#minus"/></svg></button>
+      <input type="number" min="1" step="1" required value="1" aria-label="Quantity" inputmode="numeric">
+      <button aria-label="Increase quantity"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg></button>
+    </div>
+    <p class="hint" aria-live="polite"></p>
+  </div>
+  <div class="minimum">
+    <label>Minimum stock <input type="number" min="0" step="1" required inputmode="numeric"></label>
+    <button aria-label="Save minimum">Save</button>
+  </div>
+</template>
+<dialog id="history" aria-labelledby="historyTitle">
+  <div class="sticky">
+    <div class="dialog-head">
+      <h2 id="historyTitle">Stock history</h2>
+      <button class="plain" aria-label="Close history"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <div class="toolbar" id="historyTools">
+      <label><input type="checkbox" id="selectAll">Select shown</label>
+      <button id="undo">Undo last entry</button>
+      <button id="undoSelected" disabled>Undo selected</button>
+      <button id="deleteSelected" disabled>Delete additions</button>
+    </div>
+    <div id="undoCheck" class="confirm" hidden>
+      <p></p><button class="primary" id="confirmUndo">Confirm undo</button> <button id="cancelUndo">Cancel</button>
+    </div>
+    <p class="error" role="alert"></p>
+  </div>
+  <div id="entries"></div>
+  <button id="more">Show more</button>
+</dialog>
+<dialog id="order" aria-labelledby="orderTitle">
+  <div class="sheetHead">
+    <div class="dialog-head">
+      <h2 id="orderTitle">Purchase order</h2>
+      <button class="plain" aria-label="Close order"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <div id="orderSummary" role="status"></div>
+    <div class="toolbar" id="orderTabs">
+      <button id="draftLines" aria-pressed="true">My order</button>
+      <button id="shortages" aria-pressed="false">Below minimum</button>
+      <button id="emptySizes" aria-pressed="false">Out of stock</button>
+    </div>
+    <form id="itemForm" class="fields">
+      <input id="lineCode" aria-label="Belt to add" list="beltChoices" placeholder="Belt, e.g. A50" maxlength="24" autocapitalize="characters" autocomplete="off" required>
+      <datalist id="beltChoices"></datalist>
+      <input id="lineQty" aria-label="Pieces to add" type="number" min="1" step="1" required value="1" inputmode="numeric">
+      <button class="primary" type="submit">Add item</button>
+    </form>
+    <p id="orderHelp"></p>
+    <p class="notice" role="status"></p>
+    <p class="error" role="alert"></p>
+  </div>
+  <div class="sheetBody">
+    <p id="orderEmpty"></p>
+    <table>
+      <thead><tr><th>Belt</th><th>Stock</th><th>Min</th><th id="lineHeading">Order qty</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="sheetFoot">
+    <button id="resetOrder">Reset to suggested</button>
+    <button id="copyOrder">Copy order</button>
+    <button id="excel" class="primary">Download Excel</button>
+    <button id="completeSale" class="primary">Record sale</button>
+  </div>
+</dialog>
+<dialog id="bulk" aria-labelledby="bulkTitle">
+  <div class="sheetHead">
+    <div class="dialog-head">
+      <h2 id="bulkTitle">Bulk edit</h2>
+      <button class="plain" aria-label="Close bulk edit"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <div id="countTools">
+      <div class="toolbar">
+        <button id="template">Download template</button>
+        <button id="importCounts">Upload Excel / CSV</button>
+        <input id="uploadCounts" type="file" accept=".xlsx,.csv" hidden>
+      </div>
+      <div class="fields">
+        <select id="countSeries" aria-label="Series to edit">
+          <option value="">All sizes</option><option>A</option><option>B</option><option>C</option>
+        </select>
+        <input id="countFilter" type="search" placeholder="Filter belts" aria-label="Filter belts">
+      </div>
+      <div class="fields">
+        <span id="selectedCount">0 selected</span>
+        <input id="fillAvailable" inputmode="numeric" placeholder="Stock" aria-label="Set available">
+        <input id="fillMinimum" inputmode="numeric" placeholder="Min" aria-label="Set minimum">
+        <button id="fillSelected">Fill selected</button>
+      </div>
+    </div>
+    <p id="countGuide"></p>
+    <p class="error" role="alert"></p>
+  </div>
+  <div class="sheetBody">
+    <table id="countTable">
+      <thead><tr><th><input type="checkbox" id="selectCounts" aria-label="Select visible belts"></th><th>Belt</th><th>Available</th><th>Minimum</th></tr></thead>
+      <tbody id="countRows"></tbody>
+    </table>
+    <table id="countPreview" hidden>
+      <thead><tr><th>Belt</th><th>Available</th><th>Minimum</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="sheetFoot">
+    <span id="countStatus" role="status"></span>
+    <button id="previewCounts" class="primary">Preview changes</button>
+    <button id="reviseCounts">Edit</button>
+    <button id="applyCounts" class="primary">Confirm changes</button>
+  </div>
+</dialog>
+<dialog id="devices" aria-labelledby="deviceTitle">
+  <div class="dialog-head">
+    <h2 id="deviceTitle">Install &amp; share</h2>
+    <button class="plain" aria-label="Close install"><svg class="icon"><use href="#close"/></svg></button>
+  </div>
+  <div id="localHelp">
+    <p>This file uses only this browser. For shared stock, install BeltStock on the Windows shop PC and open Install there.</p>
+    <button id="openTransfer">Transfer via backup</button>
+  </div>
+  <div id="deviceSetup" hidden>
+    <strong>This device</strong>
+    <p id="installHelp"></p>
+    <div class="toolbar">
+      <button id="installApp" class="primary" hidden>Install app</button>
+      <a id="apk" href="/BeltStock.apk" download>Download Android APK</a>
+      <a id="openAndroid" hidden>Open in APK</a>
+    </div>
+    <hr>
+    <strong>Connect another device</strong>
+    <p>Connect to the shop's private Tailscale network on each device. Use the same shop link, not a second copy of the Windows server.</p>
+    <div id="hostSetup" hidden>
+      <p id="deviceHint"></p>
+      <details id="setupSteps">
+        <summary>Set up private sharing</summary>
+        <p>Install Tailscale and sign in. Limit access to trusted staff. In PowerShell, check <code>tailscale serve status</code> for a free port before running:</p>
+        <code id="serveCommand"></code>
+        <div class="toolbar"><button id="copyCommand">Copy command</button><button id="detectShop">Check again</button></div>
+        <p>Approve HTTPS if prompted. Use private Serve only, never public Funnel. Paste the printed shop link below if not detected.</p>
+      </details>
+    </div>
+    <div class="fields">
+      <input id="shopAddress" aria-label="Private shop link" type="url" placeholder="https://shop.name.ts.net:8443/" autocomplete="off">
+      <button id="showLink">Show QR</button>
+    </div>
+    <div id="pair" hidden>
+      <canvas aria-label="Scan to open the private shop" id="qr"></canvas>
+      <button id="copyLink">Copy shop link</button>
+      <p>Scan with the phone camera. Open Install on the phone to get the web app or APK.</p>
+    </div>
+  </div>
+  <p class="error" role="alert"></p>
+  <p id="deviceStatus" role="status"></p>
+</dialog>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="dialog-head">
+    <h2 id="reviewTitle">Sync &amp; review</h2>
+    <button class="plain" aria-label="Close sync"><svg class="icon"><use href="#close"/></svg></button>
+  </div>
+  <p id="syncDescription"></p>
+  <button id="retrySync">Sync now</button>
+  <p class="error" role="alert"></p>
+  <div id="conflicts"></div>
+</dialog>
+<dialog id="backup" aria-labelledby="backupTitle">
+  <div class="dialog-head">
+    <h2 id="backupTitle">Backup &amp; export</h2>
+    <button class="plain" aria-label="Close backup"><svg class="icon"><use href="#close"/></svg></button>
+  </div>
+  <p id="storageInfo"></p>
+  <div class="options">
+    <button class="primary" id="downloadBackup">Download backup</button>
+    <button id="downloadLog">Download log</button>
+    <button id="csv">Export stock CSV</button>
+    <button id="restore">Restore from backup</button>
+    <input type="file" id="upload" accept=".json" hidden>
+  </div>
+  <p>JSON restores stock, active history, minimums and the order draft. The log includes reversed entries. Open the CSV in Excel for current quantities.</p>
+  <div class="confirm" id="replaceCheck" hidden>
+    <p></p><button class="primary" id="replace">Replace inventory</button> <button id="cancelReplace">Cancel</button>
+  </div>
+  <p class="error" role="alert"></p>
+</dialog>
+<script type="module">
+import { canReceive, describe, format, fromBackup, message, normalizeCode, ranges, restoreData, shortageAlert, validCode } from './ledger.mjs';
+import { readQuantity } from './counts.mjs';
+import { canRestore, shared, store } from './store.mjs';
+import { $, activity, android, countLabel, download, notify, report, save } from './ui.mjs';
+import { openSale, refreshOrder, showOrderStatus } from './orders.mjs';
+import './bulk.mjs';
+import './devices.mjs';
+
+const search = $('#search');
+const only = $('#only');
+const panel = $('.panel');
+const tiles = $('#tiles');
+const historyBox = $('#history');
+const backupBox = $('#backup');
+const orderBox = $('#order');
+const reviewBox = $('#review');
+for (const [letter, [first, last]] of Object.entries(ranges)) {
+  $(`.tabs [data-series="${letter}"] span`).textContent = `${first}-${last}`;
+}
+let inventory, pendingBackup;
+let series = 'A', large = true, historyLimit = 30;
+
+async function record(code, change) {
+  const entry = {kind:'stock', code, change};
+  if (await save(entry)) notify(`${describe(entry)} ${code} · ${inventory.balances.get(code)} available`);
+}
+
+function createTile(code, detailed) {
+  const tile = $('#item').content.firstElementChild.cloneNode(true);
+  tile.dataset.code = code;
+  tile.setAttribute('aria-label', `Belt ${code}`);
+  tile.querySelector('.code').textContent = code;
+  if (detailed) tile.querySelector('.tileMin').replaceWith($('#adjust').content.cloneNode(true));
+  updateTile(tile);
+  return tile;
+}
+
+function updateTile(tile, change) {
+  const code = tile.dataset.code;
+  const qty = inventory.balances.get(code) ?? 0;
+  tile.querySelector('b').textContent = qty;
+  tile.style.setProperty('--digits', String(qty).length);
+  tile.classList.toggle('stocked', qty > 0);
+  const minimum = inventory.minimums.get(code) || 0;
+  tile.classList.toggle('low', qty < minimum);
+  const [face, sell, add] = tile.querySelectorAll('.face, .actions button');
+  const input = tile.querySelector('.stepper input');
+  const allowed = canReceive(code);
+  face.title = `${code}: ${qty} available, minimum ${minimum}. Click to enter a quantity or minimum.`;
+  add.title = allowed ? `Add stock for ${code}` : 'Existing stock only';
+  sell.title = `Sell ${code}`;
+  face.onclick = () => {
+    if (!input) {
+      search.value = code;
+      only.checked = false;
+      filter(series);
+    }
+    $(`[data-code="${code}"] .stepper input`).focus();
+  };
+  if (!input) {
+    sell.disabled = !qty;
+    add.disabled = !allowed || inventory.total === Number.MAX_SAFE_INTEGER;
+    sell.onclick = () => record(code, -1);
+    add.onclick = () => record(code, 1);
+    const quick = tile.querySelector('.tileMin input');
+    quick.setAttribute('aria-label', `Minimum for ${code}`);
+    quick.disabled = !allowed;
+    if (document.activeElement !== quick) quick.value = quick.defaultValue = String(minimum);
+    quick.onfocus = () => quick.select();
+    quick.onkeydown = event => {
+      if (event.key === 'Escape') quick.value = quick.defaultValue;
+      if (event.key === 'Enter' || event.key === 'Escape') quick.blur();
+    };
+    quick.onblur = async () => {
+      const previous = Number(quick.defaultValue);
+      try {
+        const value = readQuantity(quick.value, `${code} minimum`);
+        if (value !== previous) await save({kind:'minimum', code, value, previous}, `Minimum saved for ${code}: ${value}`);
+      } catch (error) {
+        report(message(error));
+      }
+      quick.value = quick.defaultValue = String(store.state.minimums.get(code) || 0);
+    };
+    return;
+  }
+
+  const minInput = tile.querySelector('.minimum input');
+  const saveMin = tile.querySelector('.minimum button');
+  if (change?.kind === 'stock' && input.valueAsNumber === Math.abs(change.change)) input.value = input.defaultValue;
+  if (minInput.defaultValue !== String(minimum)) minInput.value = minInput.defaultValue = String(minimum);
+  minInput.disabled = saveMin.disabled = !allowed;
+  saveMin.onclick = () => {
+    if (!minInput.reportValidity()) return;
+    const value = minInput.valueAsNumber;
+    if (value === minimum) return notify(`Minimum unchanged for ${code}: ${minimum}`);
+    save({kind:'minimum', code, value, previous:minimum}, `Minimum saved for ${code}: ${value}`);
+  };
+  const [minus, plus] = tile.querySelectorAll('.stepper button');
+  const sync = () => {
+    const count = input.valueAsNumber;
+    const valid = Number.isSafeInteger(count) && count > 0;
+    minus.disabled = !valid || count === 1;
+    plus.disabled = !valid || count === Number.MAX_SAFE_INTEGER;
+    add.disabled = !valid || !allowed || !Number.isSafeInteger(inventory.total + count);
+    sell.disabled = !valid || count > qty;
+    tile.querySelector('.hint').textContent = !valid ? 'Enter a whole number above 0.' :
+      !allowed ? 'Existing stock only. Sales allowed.' :
+      add.disabled ? 'Quantity too large.' : qty && count > qty ? `Only ${qty} available to sell.` : '';
+  };
+  input.oninput = sync;
+  input.onfocus = () => input.select();
+  minus.onclick = () => { input.stepDown(); sync(); };
+  plus.onclick = () => { input.stepUp(); sync(); };
+  add.onclick = () => record(code, input.valueAsNumber);
+  sell.onclick = () => record(code, -input.valueAsNumber);
+  sync();
+}
+
+function matches() {
+  const q = normalizeCode(search.value);
+  if (!q) return inventory.codes.filter(code => code.startsWith(series));
+  if (/^[A-Z]$/.test(q)) return inventory.codes.filter(code => code.startsWith(q));
+  if (/^[1-9]\d*$/.test(q)) return inventory.codes.filter(code => code.slice(1) === q);
+  if (!canReceive(q)) return inventory.codes.includes(q) ? [q] : [];
+  // Other series can still receive unlisted sizes by exact lookup.
+  return validCode(q) ? [q] : [];
+}
+
+function fitTiles() {
+  if (!tiles.childElementCount || tiles.matches('.detail,.large')) return;
+  const groups = [...tiles.children];
+  const counts = groups.map(group => group.childElementCount);
+  const { width, height } = panel.getBoundingClientRect();
+  const gutter = parseFloat(getComputedStyle(tiles).getPropertyValue('--gutter'));
+  const space = width - (groups.length - 1) * gutter;
+  const gap = width > 1400 ? 4 : 2;
+  let side = 0, columns;
+  // For each possible row count, fit the three series side by side with equal squares.
+  const maxRows = Math.max(...counts);
+  for (let rows = 1; rows <= maxRows; rows++) {
+    const byHeight = (height + gap) / rows;
+    if (byHeight - gap <= side) break;
+    const cols = counts.map(count => Math.ceil(count / rows));
+    const byWidth = (space + gap * groups.length) / cols.reduce((sum, n) => sum + n);
+    const size = Math.min(byHeight, byWidth) - gap;
+    if (size > side) {
+      side = size;
+      columns = cols;
+    }
+  }
+  const scroll = side < (width < 600 ? 46 : 30);
+  tiles.classList.toggle('scroll', scroll);
+  if (scroll) return;
+  tiles.style.setProperty('--side', `${Math.min(104, Math.floor(side))}px`);
+  tiles.style.setProperty('--gap', `${gap}px`);
+  groups.forEach((group, i) => group.style.setProperty('--cols', columns[i]));
+}
+
+function render(change) {
+  inventory = store.state;
+  if (!inventory) return;
+  if (historyBox.open) showHistory();
+  refreshOrder();
+  $('#replaceCheck').hidden = true;
+  $('#total').textContent = inventory.total.toLocaleString();
+  $('#sizes').textContent = inventory.codes.filter(code => inventory.balances.get(code)).length;
+  $('#needCount').textContent = inventory.needed || '';
+  $('#reorderAlert').hidden = !shortageAlert(inventory);
+  $('#reorderAlert strong').textContent = `Place an order: ${countLabel(inventory.needed, 'belt')} needed across ${countLabel(inventory.order.length, 'size')}.`;
+  const codes = matches().filter(code => !only.checked || inventory.balances.get(code));
+  const detailed = /\d/.test(search.value) && codes.length > 0;
+  if (change?.code && codes.includes(change.code)) {
+    const tile = $(`[data-code="${change.code}"]`);
+    if (tile) return updateTile(tile, change);
+  }
+  if (detailed === tiles.matches('.detail') && (detailed || tiles.contains(document.activeElement)) && change?.kind !== 'restore') {
+    const shown = tiles.querySelectorAll('.tile');
+    if (shown.length === codes.length && codes.every((code, i) => shown[i].dataset.code === code)) {
+      for (const tile of shown) updateTile(tile);
+      return;
+    }
+  }
+  const groups = Object.groupBy(codes, code => ranges[code[0]] ? code[0] : 'other');
+  $('.guide').hidden = detailed;
+  $('#view').hidden = detailed;
+  $('#view').textContent = large ? 'Fit screen' : 'Larger tiles';
+  tiles.className = detailed ? 'detail' : large ? 'large' : '';
+  tiles.replaceChildren(...Object.entries(groups).map(([letter, items]) => {
+    const group = document.createElement('div');
+    group.className = 'group';
+    group.dataset.series = letter;
+    group.append(...items.map(code => createTile(code, detailed)));
+    return group;
+  }));
+  $('#empty').hidden = !!codes.length;
+  $('#empty').textContent = only.checked ? 'No stock to show. Turn off "In stock only" to add belts.' :
+    'Available ranges: ' + Object.entries(ranges).map(([letter, [first, last]]) => `${letter}${first} to ${letter}${last}`).join(', ') + '.';
+  fitTiles();
+}
+
+function filter(prefix) {
+  series = prefix;
+  for (const tab of document.querySelectorAll('.tabs button')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.series === (search.value ? '' : prefix)));
+  }
+  panel.scrollTop = 0;
+  render();
+}
+
+$('.tabs').onclick = event => {
+  const tab = event.target.closest('button');
+  if (!tab) return;
+  search.value = '';
+  large = !!tab.dataset.series;
+  filter(tab.dataset.series);
+};
+$('#view').onclick = () => { large = !large; filter(series); };
+search.oninput = () => { only.checked = false; filter(series); };
+only.onchange = () => filter(series);
+document.onkeydown = event => {
+  if ($('dialog[open]')) return;
+  if (event.key === 'F2' && inventory) {
+    event.preventDefault();
+    openSale();
+  } else if (event.key === '/' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  } else if (event.key === 'Enter' && event.target === search && tiles.querySelectorAll('.stepper input').length === 1) {
+    event.preventDefault();
+    tiles.querySelector('.stepper input').focus();
+  }
+};
+new ResizeObserver(fitTiles).observe(panel);
+
+const selection = new Set();
+function updateSelection() {
+  const visible = $('#entries').childElementCount;
+  $('#selectAll').checked = selection.size > 0 && selection.size === visible;
+  $('#selectAll').indeterminate = selection.size > 0 && selection.size < visible;
+  $('#undoSelected').disabled = !selection.size;
+  $('#deleteSelected').disabled = !selection.size || inventory.records.some(e => selection.has(e.id) && (e.change < 0 || e.counted));
+  $('#undo').hidden = selection.size > 0;
+}
+
+function showHistory(preserve = false) {
+  const {records} = inventory;
+  if (!preserve) selection.clear();
+  $('#historyTools').hidden = !records.length;
+  $('#undoCheck').hidden = true;
+  $('#entries').inert = false;
+  $('#more').hidden = records.length <= historyLimit;
+  const entries = $('#entries');
+  entries.textContent = records.length ? '' : 'No stock changes yet.';
+  for (const entry of records.slice(-historyLimit).reverse()) {
+    const line = document.createElement('label');
+    line.className = 'entry';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.checked = selection.has(entry.id);
+    check.onchange = () => {
+      if (check.checked) selection.add(entry.id);
+      else selection.delete(entry.id);
+      updateSelection();
+    };
+    const code = document.createElement('b');
+    code.textContent = entry.code;
+    const change = document.createElement('strong');
+    change.className = entry.change > 0 ? 'added' : 'sold';
+    change.textContent = describe(entry);
+    const time = document.createElement('time');
+    time.dateTime = entry.at;
+    time.textContent = new Date(entry.at).toLocaleString();
+    line.append(check, code, change, time);
+    entries.append(line);
+  }
+  updateSelection();
+}
+$('#openHistory').onclick = () => {
+  historyLimit = 30;
+  showHistory();
+  historyBox.showModal();
+  report('');
+};
+$('#more').onclick = () => { historyLimit += 30; showHistory(true); };
+$('#selectAll').onchange = event => {
+  selection.clear();
+  if (event.target.checked) for (const entry of inventory.records.slice(-historyLimit)) selection.add(entry.id);
+  showHistory(true);
+};
+function confirmReversal(kind, targets) {
+  const verb = kind === 'undo' ? 'Undo' : 'Delete';
+  const items = inventory.records.filter(e => targets.includes(e.id));
+  const summary = items.length === 1 ? `${describe(items[0])} ${items[0].code}` : `${items.length} selected entries`;
+  $('#undoCheck p').textContent = `${verb} ${summary}? Stock will be reversed and the action log kept.`;
+  $('#confirmUndo').textContent = `Confirm ${kind}`;
+  $('#confirmUndo').onclick = () => save({kind, targets}, `Reversed ${items.length} stock entries.`);
+  $('#undoCheck').hidden = false;
+  $('#historyTools').hidden = true;
+  $('#entries').inert = true;
+  $('#more').hidden = true;
+  report('');
+}
+$('#undo').onclick = () => confirmReversal('undo', [inventory.records.at(-1).id]);
+$('#undoSelected').onclick = () => confirmReversal('undo', [...selection]);
+$('#deleteSelected').onclick = () => confirmReversal('delete', [...selection]);
+$('#cancelUndo').onclick = () => { showHistory(true); report(''); };
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.querySelector('.plain').onclick = () => dialog.close();
+}
+
+$('#openBackup').onclick = () => {
+  $('#storageInfo').textContent = shared
+    ? 'The shop PC writes a backup and action log after each sync. Keep a separate copy off the PC. Review queued changes before transferring stock.'
+    : 'Local file only. Use the Windows EXE for automatic PC backups and sync. Download a backup here to transfer your existing records.';
+  $('#restore').hidden = !canRestore;
+  $('#replaceCheck').hidden = true;
+  backupBox.showModal();
+  report('');
+};
+async function exportData(action, ...file) {
+  try {
+    await download(...file);
+    await activity(action);
+  } catch (error) {
+    report(`Export failed. ${message(error)}`);
+  }
+}
+$('#downloadBackup').onclick = () => exportData('Download backup', 'json', JSON.stringify({format, events:store.events()}));
+$('#downloadLog').onclick = () => exportData('Download log', 'jsonl', store.events().map(event => JSON.stringify(event) + '\n').join(''), 'BeltStock-Log');
+$('#csv').onclick = () => {
+  const rows = inventory.codes.map(code => `${code},${inventory.balances.get(code)}`);
+  exportData('Export stock', 'csv', ['Belt number,Available', ...rows].join('\r\n'));
+};
+$('#restore').onclick = () => $('#upload').click();
+$('#upload').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  $('#replaceCheck').hidden = true;
+  report('');
+  try {
+    pendingBackup = restoreData(fromBackup(JSON.parse(await file.text())));
+  } catch (error) {
+    report(`Invalid backup. Nothing changed. ${message(error)}`);
+    return;
+  }
+  const total = pendingBackup.records.reduce((sum, row) => sum + row.change, 0);
+  $('#replaceCheck p').textContent = `Replace ${shared ? 'shared' : 'local'} stock, minimums, order and history with ${total} belts and ${pendingBackup.records.length} entries? Download your current backup first.`;
+  $('#replaceCheck').hidden = false;
+};
+$('#cancelReplace').onclick = () => { $('#replaceCheck').hidden = true; };
+$('#replace').onclick = async () => {
+  if (await save(pendingBackup, 'Backup restored.')) backupBox.close();
+};
+
+function showSync() {
+  const { pending, conflicts } = store.data;
+  if (orderBox.open) showOrderStatus();
+  for (const button of document.querySelectorAll('nav button')) button.disabled = !inventory;
+  $('#sync').textContent = !shared ? 'Local file' : conflicts.length ? `Review (${conflicts.length})` :
+    pending.length ? `${pending.length} queued` : store.issue ? 'Offline' : 'Synced';
+  $('#sync').classList.toggle('attention', !!(conflicts.length || pending.length || store.issue));
+  $('#syncProblem').textContent = conflicts.length
+    ? `${conflicts.length === 1 ? '1 change needs' : `${conflicts.length} changes need`} review. Stock excludes held changes. Select Review.`
+    : store.issue || '';
+  if (!reviewBox.open) return;
+  $('#syncDescription').textContent = `${pending.length} queued. ${store.issue || 'The app syncs automatically with the shop PC.'} ` +
+    (conflicts.length ? 'Check each held change. Retry after correcting stock, or discard it explicitly.' : '');
+  $('#conflicts').replaceChildren(...conflicts.map(item => {
+    const div = document.createElement('div');
+    div.className = 'review-item';
+    const { event, reason } = item;
+    const label = document.createElement('p');
+    label.textContent = `${event.code || ''} ${describe(event)} · ${new Date(event.at).toLocaleString()} — ${reason}`;
+    div.append(label);
+    if (event.items) {
+      const lines = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = 'Review all sizes';
+      lines.append(title);
+      for (const item of event.items) {
+        const row = document.createElement('p');
+        const fields = ['available', 'minimum'].filter(key => item[key])
+          .map(key => `${key}: ${item[key].previous} to ${item[key].value}`);
+        row.textContent = `${item.code} - ${item.quantity ? `sell ${item.quantity}` : fields.join(', ')}`;
+        lines.append(row);
+      }
+      div.append(lines);
+    }
+    for (const discard of [false, true]) {
+      const btn = document.createElement('button');
+      btn.textContent = discard ? 'Discard' : 'Retry';
+      btn.onclick = async () => {
+        if (discard && !confirm('Discard this held change? The decision will be logged.')) return;
+        try {
+          await store.resolve(item, discard);
+          report('');
+        } catch (error) {
+          report(message(error));
+        }
+      };
+      div.append(btn);
+    }
+    return div;
+  }));
+}
+$('#sync').onclick = () => {
+  if (!shared) return $('#openBackup').click();
+  reviewBox.showModal();
+  report('');
+  showSync();
+};
+$('#retrySync').onclick = () => store.sync();
+for (const button of document.querySelectorAll('nav button')) button.disabled = true;
+store.open(render, showSync, report).catch(error => report(`Cannot open device data. ${message(error)}`));
+if (shared && !android && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(error => report(`Offline app setup failed. ${message(error)}`));
+}
+</script>
+</body>
+</html>
