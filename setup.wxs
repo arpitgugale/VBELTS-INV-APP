@@ -1,0 +1,30 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="BeltStock" Manufacturer="BeltStock" Version="$(Version)" Scope="perUser"
+           UpgradeCode="fb70b513-f2f8-4ef5-a0c9-635ce23be06d">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of BeltStock is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="BeltStock.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="BeltStock.ico" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="BeltStock">
+          <Component Id="InstallShop" Guid="b162d1e8-a32a-4e4a-b52d-dfff2a5c94ef">
+            <File Id="ShopHost" Source="$(Host)" />
+            <RegistryValue Root="HKCU" Key="Software\BeltStock" Name="Version" Type="string" Value="$(Version)" KeyPath="yes" />
+            <Shortcut Id="StartLink" Directory="ProgramMenuFolder" Name="BeltStock" Target="[#ShopHost]"
+                      WorkingDirectory="INSTALLFOLDER" Icon="BeltStock.ico" />
+            <Shortcut Id="DeskLink" Directory="DesktopFolder" Name="BeltStock" Target="[#ShopHost]"
+                      WorkingDirectory="INSTALLFOLDER" Icon="BeltStock.ico" />
+            <RemoveFolder Id="RemoveAppFolder" Directory="INSTALLFOLDER" On="uninstall" />
+            <RemoveFolder Id="RemoveEmptyUserPrograms" Directory="UserPrograms" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="BeltStock" Title="BeltStock">
+      <ComponentRef Id="InstallShop" />
+    </Feature>
+  </Package>
+</Wix>
