@@ -146,7 +146,11 @@ test('only the matching private Tailscale HTTPS root can be offered for phone pa
   assert.equal(serveLink({ ...config, AllowFunnel: { [host]: true } }, 4891), null);
   assert.equal(serveLink({ ...config, TCP: {} }, 4891), null);
   assert.equal(privateLink('https://shop.example.ts.net'), 'https://shop.example.ts.net/');
-  for (const value of ['http://127.0.0.1', `http://${host}/`, `https://${host}/extra`, `https://user@${host}`, 'https://shop.ts.net.invalid', `https://${host}/?data=1`]) {
+  assert.equal(privateLink('http://100.64.0.1:4891'), 'http://100.64.0.1:4891/');
+  assert.equal(privateLink('http://100.127.255.255:4891/'), 'http://100.127.255.255:4891/');
+  for (const value of ['http://127.0.0.1', 'http://100.63.1.1:4891', 'http://100.128.1.1:4891',
+    'http://100.64.256.1:4891', `http://${host}/`, `https://${host}/extra`, `https://user@${host}`,
+    'https://shop.ts.net.invalid', `https://${host}/?data=1`]) {
     assert.equal(privateLink(value), null);
   }
 });

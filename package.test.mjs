@@ -9,10 +9,12 @@ import JSZip from 'jszip';
 const root = import.meta.dirname;
 const windows = { skip: process.platform !== 'win32' };
 
-test('APK has a compiled activity and ships the same offline POS as the browser', windows, async () => {
+test('APK has the phone host and ships the same offline POS as the browser', windows, async () => {
   const apk = await JSZip.loadAsync(await readFile(join(root, 'BeltStock.apk')), { checkCRC32: true });
   const dex = await apk.file('classes.dex').async('nodebuffer');
   assert.ok(dex.includes(Buffer.from('Lcom/beltstock/inventory/MainActivity;')));
+  assert.ok(dex.includes(Buffer.from('Lcom/beltstock/inventory/AndroidShopService;')));
+  assert.ok(dex.includes(Buffer.from('Lcom/beltstock/inventory/AndroidShopStore;')));
   const page = await apk.file('assets/index.html').async('nodebuffer');
   assert.ok(page.equals(await readFile(join(root, 'V-Belt Inventory.html'))));
 });

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 const root = import.meta.dirname;
 const tools = join(root, '..', '.tools', 'beltstock-build');
-const version = '3.0.0';
-const versionCode = '30000';
+const version = '3.1.0';
+const versionCode = '30100';
 
 export function buildAndroid(dir, page, icon) {
   const src = join(root, 'android');
@@ -22,7 +22,8 @@ export function buildAndroid(dir, page, icon) {
   copyFileSync(icon, join(dir, 'res', 'drawable-nodpi', 'beltstock.png'));
   copyFileSync(page, join(dir, 'assets', 'index.html'));
   run(java('javac'), '-encoding', 'UTF-8', '--release', '11', '-classpath', api,
-    '-d', 'classes', join(src, 'MainActivity.java'));
+    '-d', 'classes', join(src, 'MainActivity.java'), join(src, 'AndroidShopService.java'),
+    join(src, 'AndroidShopStore.java'));
   run(java('jar'), 'cf', 'code.jar', '-C', 'classes', '.');
   run(java('java'), '-cp', join(bin, 'lib', 'd8.jar'), 'com.android.tools.r8.D8',
     '--release', '--lib', api, '--min-api', '29', '--output', dir, 'code.jar');

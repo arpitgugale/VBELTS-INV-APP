@@ -32,8 +32,9 @@ import java.util.regex.Pattern;
 public final class MainActivity extends Activity {
     private static final Pattern SHOP = Pattern.compile(
         "https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2}ts\\.net(?::([1-9]\\d{0,4}))?/?");
+    private static final Pattern PHONE_SHOP = Pattern.compile("http://100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\.\\d{1,3}\\.\\d{1,3}:4891/?");
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private static final int PICK = 1, SAVE = 2;
+    private static final int PICK = 1, SAVE = 2, NOTIFICATIONS = 3;
     private WebView web;
     private AlertDialog setup;
     private ValueCallback<Uri[]> picker;
@@ -72,9 +73,14 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new ShopActions(), "BeltStockAndroid");
+        web.addJavascriptInterface(new HostActions(), "BeltStockAndroidHost");
         String saved = getPreferences(MODE_PRIVATE).getString("shop", null);
-        if (saved == null) connect(link(getIntent()));
-        else openShop(saved);
+        String mode = getPreferences(MODE_PRIVATE).getString("mode", saved == null ? null : "client");
+        String suggested = link(getIntent());
+        if ("host".equals(mode)) requestHost();
+        else if ("client".equals(mode) && saved != null) openShop(saved);
+        else if (suggested != null) connect(suggested);
+        else chooseMode();
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
@@ -109,27 +115,102 @@ public final class MainActivity extends Activity {
         }
         EditText field = new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        field.setHint("https://shop.name.ts.net:8443/");
+        field.setHint("https://shop.name.ts.net:8443/ or http://100.x.x.x:4891/");
         field.setText(suggested);
         setup = new AlertDialog.Builder(this).setTitle("Connect BeltStock")
-            .setMessage("Turn on Tailscale. Paste the private link from Install on your shop PC. Check the address before connecting.")
-            .setView(field).setPositiveButton("Connect", null).setNegativeButton("Cancel", null).create();
+            .setMessage("Connect Tailscale first. Paste the shop link shared by the Windows PC or hosting phone. Phone-host links use the private 100.x address.")
+            .setView(field).setPositiveButton("Connect", null).setNeutralButton("Host this phone", null)
+            .setNegativeButton("Cancel", null).create();
         setup.setOnDismissListener(dialog -> {
-            if (!getPreferences(MODE_PRIVATE).contains("shop")) finish();
+            if (!getPreferences(MODE_PRIVATE).contains("shop")
+                && !"host".equals(getPreferences(MODE_PRIVATE).getString("mode", ""))) finish();
         });
         setup.show();
+        setup.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+            setup.setOnDismissListener(null);
+            setup.dismiss();
+            requestHost();
+        });
         setup.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String input = field.getText().toString().trim().toLowerCase(Locale.ROOT);
             Matcher match = SHOP.matcher(input);
-            if (!match.matches() || (match.group(1) != null && Integer.parseInt(match.group(1)) > 65535)) {
-                field.setError("Use the HTTPS .ts.net address, with no extra path.");
+            boolean phone = phoneLink(input);
+            if ((!match.matches() || (match.group(1) != null && Integer.parseInt(match.group(1)) > 65535)) && !phone) {
+                field.setError("Use the private HTTPS .ts.net link or the phone's http://100.x.x.x:4891 address.");
                 return;
             }
             String base = input.replaceFirst("/$", "").replaceFirst(":443$", "") + "/";
+            if ("host".equals(getPreferences(MODE_PRIVATE).getString("mode", ""))) {
+                stopService(new Intent(this, AndroidShopService.class).setAction(AndroidShopService.STOP));
+            }
             getPreferences(MODE_PRIVATE).edit().putString("shop", base).apply();
+            getPreferences(MODE_PRIVATE).edit().putString("mode", "client").apply();
             setup.dismiss();
             openShop(base);
         });
+    }
+
+    private static boolean phoneLink(String input) {
+        Matcher match = PHONE_SHOP.matcher(input);
+        if (!match.matches()) return false;
+        String[] parts = input.replace("http://", "").replace(":4891", "").replace("/", "").split("\\.");
+        try {
+            return Integer.parseInt(parts[2]) <= 255 && Integer.parseInt(parts[3]) <= 255;
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    private void chooseMode() {
+        new AlertDialog.Builder(this).setTitle("Set up BeltStock")
+            .setMessage("Choose the always-on shop device. Tailscale is required to share a phone-hosted shop.")
+            .setPositiveButton("Host on this phone", (dialog, which) -> requestHost())
+            .setNeutralButton("Connect to a shop", (dialog, which) -> connect(null))
+            .setNegativeButton("Cancel", (dialog, which) -> finish()).show();
+    }
+
+    private void requestHost() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
+            return;
+        }
+        startShopHost();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != NOTIFICATIONS) return;
+        if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startShopHost();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Notifications are off")
+            .setMessage("The phone can host without notification access, but Android may hide the ongoing shop status. Allow notifications in Settings for easier monitoring.")
+            .setPositiveButton("Host anyway", (dialog, which) -> startShopHost())
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    private void startShopHost() {
+        getPreferences(MODE_PRIVATE).edit().putString("mode", "host").remove("shop").apply();
+        Intent service = new Intent(this, AndroidShopService.class).setAction(AndroidShopService.START);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+        else startService(service);
+        openShop("http://127.0.0.1:4891/");
+    }
+
+    public final class HostActions {
+        @JavascriptInterface public boolean active() {
+            return "host".equals(getPreferences(MODE_PRIVATE).getString("mode", ""));
+        }
+
+        @JavascriptInterface public void stop() {
+            runOnUiThread(() -> {
+                getPreferences(MODE_PRIVATE).edit().remove("mode").remove("shop").apply();
+                stopService(new Intent(MainActivity.this, AndroidShopService.class).setAction(AndroidShopService.STOP));
+                finish();
+            });
+        }
     }
 
     // Only the packaged UI runs with the native bridge. The selected shop supplies data, never scripts.

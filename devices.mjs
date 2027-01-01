@@ -1,7 +1,7 @@
 import { BarcodeFormat, QRCodeWriter } from '@zxing/library';
 import { privateLink } from './link.mjs';
 import { canRestore, shared, store } from './store.mjs';
-import { $, android, copyText, report } from './ui.mjs';
+import { $, android, androidHost, copyText, report } from './ui.mjs';
 
 const dialog = $('#devices');
 const address = $('#shopAddress');
@@ -11,9 +11,10 @@ let prompt;
 
 function installOptions() {
   const installed = matchMedia('(display-mode: standalone)').matches;
-  install.hidden = !android && (!prompt || installed);
+  install.hidden = androidHost || (!android && (!prompt || installed));
   install.textContent = android ? 'Change shop' : 'Install app';
-  $('#installHelp').textContent = android ? 'BeltStock for Android is installed. Finish syncing before changing shops.'
+  $('#installHelp').textContent = androidHost ? 'This phone is hosting the shared shop. Keep BeltStock open in the background, Tailscale connected and the phone charged.'
+    : android ? 'BeltStock for Android is installed. Finish syncing before changing shops.'
     : installed ? 'BeltStock is installed on this device.'
     : prompt ? 'Install for quick access from the home screen or taskbar.'
     : 'Android: use Chrome > Add to Home screen > Install. On a computer, use Install in the Chrome or Edge menu.';
@@ -52,7 +53,9 @@ install.onclick = async () => {
 function showQR() {
   const link = privateLink(address.value);
   $('#pair').hidden = true;
-  if (!link) return report('Use the private HTTPS shop address ending in .ts.net, including its port. Do not add a path.');
+  if (!link) return report(androidHost
+    ? 'Use the phone host’s private Tailscale address, e.g. http://100.x.x.x:4891/. Do not add a path.'
+    : 'Use the private HTTPS shop address ending in .ts.net, including its port. Do not add a path.');
   address.value = link;
   report('');
   const qr = new QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 228, 228, new Map());
@@ -72,20 +75,22 @@ function showQR() {
 
 async function detect() {
   $('#detectShop').disabled = true;
-  $('#deviceHint').textContent = 'Checking private sharing on the shop PC...';
+  $('#deviceHint').textContent = androidHost ? 'Checking the phone’s Tailscale address...' : 'Checking private sharing on the shop PC...';
   const saved = address.value;
   try {
     const response = await fetch('/connection', { signal: AbortSignal.timeout(6000) });
     if (!response.ok) throw Error('Unable to check the shop PC. Paste your private link below.');
     const { url, note } = await response.json();
     $('#deviceHint').textContent = note;
-    $('#setupSteps').open = !url;
+    if (androidHost) $('#deviceStatus').textContent = note;
+    $('#setupSteps').open = !url && !androidHost;
     if (url && dialog.open && address.value === saved) {
       address.value = url;
       showQR();
     }
   } catch (error) {
     $('#deviceHint').textContent = `Sharing check failed: ${error.message}`;
+    if (androidHost) $('#deviceStatus').textContent = `Phone shop is running. Connect Tailscale and enter its 100.x address below.`;
     $('#setupSteps').open = true;
   } finally {
     $('#detectShop').disabled = false;
@@ -100,8 +105,9 @@ $('#openDevices').onclick = () => {
   $('#deviceSetup').hidden = !shared;
   if (!shared) return;
   installOptions();
-  $('#hostSetup').hidden = !canRestore;
-  address.readOnly = $('#showLink').hidden = !canRestore;
+  $('#hostSetup').hidden = !canRestore || androidHost;
+  address.readOnly = !canRestore && !androidHost;
+  $('#showLink').hidden = !canRestore && !androidHost;
   if (canRestore) {
     $('#serveCommand').textContent = `tailscale serve --bg --https=8443 http://127.0.0.1:${location.port}`;
     detect();
@@ -125,4 +131,10 @@ $('#showLink').onclick = showQR;
 $('#detectShop').onclick = detect;
 $('#copyCommand').onclick = () => copy($('#serveCommand').textContent, 'PowerShell command');
 $('#copyLink').onclick = () => copy(address.value, 'Private link');
+$('#stopPhoneHost').hidden = true;
+if (androidHost) $('#stopPhoneHost').hidden = false;
+$('#stopPhoneHost').onclick = () => {
+  if (store.data.pending.length || store.data.conflicts.length) return report('Sync and review changes before stopping the phone host.');
+  if (confirm('Stop hosting? Connected devices will not sync until the host is started again.')) window.BeltStockAndroidHost.stop();
+};
 $('#openTransfer').onclick = () => { dialog.close(); $('#openBackup').click(); };

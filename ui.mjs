@@ -5,6 +5,7 @@ import { store } from './store.mjs';
 export const $ = selector => document.querySelector(selector);
 export const countLabel = (count, unit) => `${count} ${unit}${count === 1 ? '' : 's'}`;
 export const android = !!window.BeltStockAndroid;
+export const androidHost = !!window.BeltStockAndroidHost?.active();
 
 export function report(text) {
   const dialog = $('dialog[open]');

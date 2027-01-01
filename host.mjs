@@ -3,19 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { z } from 'zod';
-import { actionSchema, affectsInventory, canReceive, Conflict, format, message, replay } from './ledger.mjs';
-
-const requestSchema = z.strictObject({
-  shop: z.uuid().nullable(), cursor: z.int().nonnegative(), tail: z.uuid().nullable(),
-  pending: z.array(actionSchema)
-});
-class RequestError extends Error {
-  constructor(status, text) {
-    super(text);
-    this.status = status;
-  }
-}
+import { format, message, replay } from './ledger.mjs';
+import { createEngine, RequestError, statusOf } from './engine.mjs';
 
 function replaceFile(path, text) {
   writeFileSync(`${path}.tmp`, text, { flush: true });
@@ -40,7 +29,6 @@ function openShop(folder) {
   if (!db.prepare('SELECT id FROM shop').get()) db.prepare('INSERT INTO shop VALUES (?)').run(randomUUID());
   const shop = db.prepare('SELECT id FROM shop').get().id;
   const after = db.prepare('SELECT event FROM actions WHERE seq > ? ORDER BY seq');
-  const existing = db.prepare('SELECT event FROM actions WHERE id = ?');
   const insert = db.prepare('INSERT INTO actions(id,event,received,source) VALUES (?,?,?,?)');
   const read = cursor => after.all(cursor).map(row => JSON.parse(row.event));
   let dirty = true;
@@ -61,49 +49,22 @@ function openShop(folder) {
     throw error;
   }
 
+  let engine = createEngine(shop, read(0));
+
   function sync(input, remote) {
-    const { shop: expected, cursor, tail, pending } = requestSchema.parse(input);
-    if ((expected !== shop && (expected !== null || cursor || pending.length)) ||
-        (cursor ? db.prepare('SELECT id FROM actions WHERE seq=?').get(cursor)?.id !== tail : tail !== null)) {
-      throw new RequestError(409, 'Different shop or history. Back up this device before connecting to the correct shop.');
-    }
-    const conflicts = [];
-    if (pending.length) {
+    const { added, result } = engine.sync(input, remote);
+    if (added.length) {
       db.exec('BEGIN IMMEDIATE');
       try {
-        const events = read(0);
-        const restored = events.slice(cursor).some(event => event.kind === 'restore');
-        for (const event of pending) {
-          const encoded = JSON.stringify(event);
-          const previous = existing.get(event.id);
-          if (previous) {
-            if (previous.event !== encoded) throw new RequestError(409, 'An action ID was already used with different data.');
-            continue;
-          }
-          if (event.kind === 'restore') {
-            if (remote) throw new RequestError(403, 'Only the shop PC can restore backups.');
-            if (pending.length !== 1 || cursor !== events.length) throw new RequestError(409, 'Stock changed. Sync before restoring.');
-          }
-          if ('code' in event && !canReceive(event.code) && (event.kind !== 'stock' || event.change > 0)) {
-            throw new RequestError(400, 'Belt number outside the allowed range.');
-          }
-          try {
-            if (restored && affectsInventory(event)) throw new Conflict('Shop data was restored. Review before retrying.');
-            replay([...events, event]);
-          } catch (error) {
-            if (!(error instanceof Conflict)) throw error;
-            conflicts.push({ id: event.id, reason: error.message });
-            continue;
-          }
-          insert.run(event.id, encoded, new Date().toISOString(), remote ? 'Tailnet' : 'Shop PC');
-          events.push(event);
-          dirty = true;
-        }
+        const received = new Date().toISOString();
+        for (const { id, text } of added) insert.run(id, text, received, remote ? 'Tailnet' : 'Shop PC');
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
+        engine = createEngine(shop, read(0));
         throw error;
       }
+      dirty = true;
     }
     if (dirty) {
       try {
@@ -113,7 +74,7 @@ function openShop(folder) {
         throw new RequestError(503, 'PC file backup failed. Check free space and permissions. Keep queued changes for automatic retry.');
       }
     }
-    return { shop, events: read(cursor), conflicts };
+    return result;
   }
   return { sync, close: () => db.close() };
 }
@@ -166,7 +127,7 @@ export function createHost(folder, assets, connection) {
       res.writeHead(200, { 'Content-Type': type });
       res.end(data);
     } catch (error) {
-      const status = error instanceof RequestError ? error.status : error instanceof z.ZodError ? 400 : 500;
+      const status = statusOf(error);
       if (status === 500) console.error('Host error:', error.message);
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: status === 500 ? 'Shop PC error. Keep changes queued and check the PC.' : message(error) }));

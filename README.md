@@ -1,17 +1,17 @@
 # BeltStock - V-belt inventory and counter sales
 
-**Start with one Windows shop PC.** Extract `BeltStock-Install.zip`, run [BeltStock-Setup.msi](./BeltStock-Setup.msi) and open **BeltStock** from Start. The shop PC keeps the stock, purchase order, automatic backups and action log. Use **Install** inside the app to connect your other devices to that same shop.
+**Choose one shop host:** the Windows PC setup below, or the new Android phone-host option. The selected device keeps the authoritative stock, shared order, automatic backups and action log. Do not run two separate hosts for one shop.
 
 **Already have stock in the HTML file?** [Move existing stock](#move-existing-stock) before entering transactions on the PC. Installing the app does not import another browser's inventory.
 
 | Where | What to use |
 | --- | --- |
 | Shop PC, Windows x64 | **BeltStock-Setup.msi** installs for the current Windows user. The separate [BeltStock.exe](./BeltStock.exe) runs the same host without installation. Choose one, not both. |
-| Android 10 or newer | [BeltStock.apk](./BeltStock.apk) is the signed Android app. Use an up-to-date Android System WebView. Alternatively install the web app from Chrome. |
-| Second PC, Android or web browser | Open the shop's private HTTPS link in a current Chrome or Edge browser. Install the web app if offered, or just bookmark the link. No second server. |
+| Android 10 or newer | [BeltStock.apk](./BeltStock.apk) is the signed Android app. Choose **Host on this phone** to make it the shop server, or **Connect to a shop** to use an existing host. Use an up-to-date Android System WebView. |
+| Second PC, Android or web browser | Open the host's private Tailscale HTTPS link (Windows host) or `http://100.x.x.x:4891/` link (phone host) in Chrome or Edge. No second server. |
 | One device only, no server | [V-Belt Inventory.html](<./V-Belt Inventory.html>) is a separate, local-only inventory. It does **not** sync. |
 
-**New in 3.0:** edit minimums on the squares, enter or upload shelf counts, sell several sizes in one ticket, edit a shared supplier order and pair devices by QR. Sharing uses [private Tailscale Serve](#android-and-other-computers-on-different-wi-fi), not a public website or cloud database.
+**New in 3.1:** an Android phone can host the SQLite shop database and sync other devices over Tailscale. The 3.0 features include editable minimums, shelf counts and uploads, multi-size sales, a shared supplier order and QR pairing. Sharing stays on your private Tailscale network; there is no public website or cloud database.
 
 ## Start on Windows
 
@@ -115,7 +115,21 @@ After each accepted batch the PC refreshes both readable files. They include rec
 
 To recover, pause sales, sync devices and keep a copy of the current data first. Restore the JSON on the shop PC as described above. Old and current backup formats are supported. Restore records a new action and keeps the destination's previous audit; retain the source log separately for its full history. If the database is missing or empty but copies remain, startup stops to protect them. Keep the old folder intact, use a new empty data folder and unused port as shown below, then restore the saved JSON.
 
-## Android and other computers on different Wi-Fi
+## Host the shop on an Android phone
+
+This is an alternative to the Windows shop PC, not an additional host. The Android app keeps the authoritative SQLite database in its private app storage and serves BeltStock to trusted devices over Tailscale. It does not use a cloud service or require Windows Tailscale Serve.
+
+1. Install the current signed [BeltStock.apk](./BeltStock.apk) on the phone and open it. Choose **Host on this phone** and allow notifications when prompted. Keep the app's ongoing **BeltStock shop** notification visible. If notifications are denied, Android may hide this status even if you choose to host anyway.
+2. If the shop already has stock on Windows, first wait for all devices to sync. On the Windows shop, use **Backup > Download backup** and transfer that JSON file to the phone. In the phone app, use **Backup > Restore from backup** to import it before connecting other devices. Confirm the total and sample quantities. This creates a separate phone shop; do not keep entering transactions in the old Windows shop.
+3. Install and connect [Tailscale for Android](https://tailscale.com/download/android) on the phone. In BeltStock choose **Install > Set up private devices**, then **Check again**. If automatic detection does not find the address, enter the phone's private `http://100.x.x.x:4891/` address shown in Tailscale and choose **Show QR**.
+4. On each other device, connect Tailscale to the same tailnet and scan the QR or open that `http://100.x.x.x:4891/` link. The Android APK can connect directly; a current Chrome or Edge browser can also use the link. Verify **Synced** and compare a belt quantity with the phone.
+5. Keep the phone charging, Tailscale connected, and BeltStock allowed to run in the background (set battery use to **Unrestricted** if Android offers that option). Do not force-stop the app. The persistent notification shows whether the host is ready. **Stop phone host** in the device dialog intentionally disconnects other devices.
+
+The phone writes its transaction backup and audit log automatically in its private app storage; use **Backup > Download backup** and **Download log** to save copies elsewhere regularly. The phone must stay powered on and reachable for live sync. Android battery management, a stopped Tailscale VPN or the phone being offline will interrupt service; a foreground service reduces, but cannot eliminate, those risks.
+
+Phone-host links use plain HTTP **inside the encrypted Tailscale connection**. The host rejects connections from outside Tailscale, but anyone with tailnet access to the phone's port can use the shop; there is no separate app sign-in or staff permission system. Restrict tailnet access to trusted shop users and do not use router forwarding or a public link. Because an HTTP IP address is not a secure browser origin, browser installation/offline caching and cross-tab locking may be limited. For the most reliable phone-host client, use the Android APK. The Windows-hosted HTTPS option below retains the usual PWA behavior.
+
+## Android and other computers on different Wi-Fi (Windows host)
 
 The shop PC is the shared source of stock. Use **private Tailscale Serve**, not public Funnel or router port forwarding. The app has no separate staff password: only grant access to trusted inventory users. Anyone with access to the shop can record sales and reverse entries.
 
@@ -194,9 +208,9 @@ notepad.exe '.\V-Belts\ledger.mjs'
 | Purchase order and checkout | [orders.mjs](./orders.mjs), `setLine`, `showOrder`, `#completeSale`, `#copyOrder` and `#excel`. [ledger.mjs](./ledger.mjs) keeps manual order quantities separate from shortages. |
 | Count editor and template | [bulk.mjs](./bulk.mjs), `showRows`, `review`, `#template` and `readSheet`. [counts.mjs](./counts.mjs) checks headers and numbers, then creates old/new pairs for the preview. Change template headers and parser together. |
 | Export formatting | [ui.mjs](./ui.mjs), `workbook` for column widths and colors, `download` for browser and Android saves. |
-| Device pairing | [devices.mjs](./devices.mjs), `installOptions`, `showQR` and `serveCommand`. [link.mjs](./link.mjs) validates private links. Keep the Android address rules in [MainActivity.java](./android/MainActivity.java) consistent. |
+| Device pairing | [devices.mjs](./devices.mjs), `installOptions`, `showQR` and `serveCommand`. [link.mjs](./link.mjs) validates private links. Keep the Android address rules in [MainActivity.java](./android/MainActivity.java) and the tailnet HTTP checks in [AndroidShopService.java](./android/AndroidShopService.java) consistent. |
 | Sync interval | [store.mjs](./store.mjs), `setInterval` (`5000` milliseconds = 5 seconds). [sw.js](./sw.js) caches the app, not stock responses. |
-| Storage and startup | [host.mjs](./host.mjs), `openShop` and `publish` manage the database and files. [windows.mjs](./windows.mjs) reads the port and folder settings. Do not rename storage keys or change saved events. |
+| Storage and startup | [host.mjs](./host.mjs), `openShop` and `publish` manage the Windows database and files. [AndroidShopStore.java](./android/AndroidShopStore.java) owns the phone database and backups. Do not rename storage keys or change saved events. |
 | Release versions | [packages.mjs](./packages.mjs), raise `version` and the Android integer `versionCode` for a distributed update. Keep the Android package ID, signing key and the installer upgrade GUID in [setup.wxs](./setup.wxs) stable. |
 
 ### Build and test
@@ -210,13 +224,13 @@ Run in the same PowerShell window. `& $node` runs the local Node executable. For
 # Full release: standalone HTML, signed APK, Windows EXE, then MSI.
 & $node .\V-Belts\build.mjs
 
-# Run all six test files after a successful build.
+# Run all seven test files after a successful build.
 & $node --test .\V-Belts\ledger.test.mjs .\V-Belts\counts.test.mjs `
-  .\V-Belts\host.test.mjs .\V-Belts\inventory.test.mjs `
+  .\V-Belts\engine.test.mjs .\V-Belts\host.test.mjs .\V-Belts\inventory.test.mjs `
   .\V-Belts\sync.test.mjs .\V-Belts\package.test.mjs
 ```
 
-[build.mjs](./build.mjs) bundles the interface and its libraries into one page. [packages.mjs](./packages.mjs) compiles the Java activity, packages the same page and icon into Android, aligns the APK and calls [sign.ps1](./android/sign.ps1) to sign and verify it. The Windows build embeds the page, service worker, icons and signed APK in one EXE. WiX wraps the EXE in a per-user installer with desktop and Start shortcuts.
+[build.mjs](./build.mjs) bundles the interface and its libraries into one page. [packages.mjs](./packages.mjs) compiles the Java activity, phone HTTP service and SQLite store, packages the same page and icon into Android, aligns the APK and calls [sign.ps1](./android/sign.ps1) to sign and verify it. The Windows build embeds the page, service worker, icons and signed APK in one EXE. WiX wraps the EXE in a per-user installer with desktop and Start shortcuts.
 
 For just the A50 and Excel check use `& $node --test --test-name-pattern="A opens" .\V-Belts\inventory.test.mjs`. If you intentionally change ranges or thresholds, update their expected results too. Restart the rebuilt EXE and reload web clients online. A rebuilt APK must be installed on the phone to change its bundled UI.
 
@@ -225,7 +239,7 @@ For just the A50 and Excel check use `& $node --test --test-name-pattern="A open
 - [host.test.mjs](./host.test.mjs): isolated database, backup failures, duplicate requests and simulated Tailscale Serve headers.
 - [inventory.test.mjs](./inventory.test.mjs): isolated browser profiles, squares, rapid taps, minimums, checkout, imports, order exports, alert, History and a simulated Android bridge.
 - [sync.test.mjs](./sync.test.mjs): temporary Windows shops, two browsers, offline reload, shared order and count conflicts, lost confirmations, restore, EXE restart, QR decoding and the served APK. No live shop records are used.
-- [package.test.mjs](./package.test.mjs): reads the Android activity and page, validates and extracts the MSI, checks shortcut targets and compares the installed binary to the built EXE. No installation on the test PC. WiX can report ICE91 because this package intentionally installs for one user, not every Windows account.
+- [package.test.mjs](./package.test.mjs): reads the Android activity, phone service, SQLite store and page; validates and extracts the MSI; checks shortcut targets and compares the installed binary to the built EXE. No installation on the test PC. WiX can report ICE91 because this package intentionally installs for one user, not every Windows account.
 
 **Build prerequisites (not needed at the counter):**
 

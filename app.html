@@ -581,6 +581,7 @@
       <button id="copyLink">Copy shop link</button>
       <p>Scan with the phone camera. Open Install on the phone to get the web app or APK.</p>
     </div>
+    <button id="stopPhoneHost" hidden>Stop phone host</button>
   </div>
   <p class="error" role="alert"></p>
   <p id="deviceStatus" role="status"></p>
@@ -1031,7 +1032,7 @@ $('#sync').onclick = () => {
 $('#retrySync').onclick = () => store.sync();
 for (const button of document.querySelectorAll('nav button')) button.disabled = true;
 store.open(render, showSync, report).catch(error => report(`Cannot open device data. ${message(error)}`));
-if (shared && !android && 'serviceWorker' in navigator) {
+if (shared && !android && isSecureContext && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(error => report(`Offline app setup failed. ${message(error)}`));
 }
 </script>
